@@ -1,0 +1,175 @@
+-- 💰 Diesel 'n Steel Style HUD + Full Rayfield GUI
+-- ✅ Place this LocalScript in: StarterPlayer → StarterPlayerScripts
+-- 🔒 Safe: Client-only, reads leaderstats (no server changes)
+
+--// Services
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local LocalPlayer = Players.LocalPlayer
+
+--// Wait for leaderstats
+local leaderstats = LocalPlayer:WaitForChild("leaderstats", 10)
+if not leaderstats then
+    warn("⚠️ No leaderstats found. HUD will show zero values.")
+end
+
+--// Load Rayfield Library
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+--// Create Main Window
+local Window = Rayfield:CreateWindow({
+    Name = "Diesel ’n Steel HUD Controls",
+    LoadingTitle = "Diesel ’n Steel Interface",
+    LoadingSubtitle = "by Vincent Scripts",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "DieselHUD",
+        FileName = "HUD_Config"
+    },
+    KeySystem = false,
+})
+
+---------------------------------------------------------------------
+-- 🧱 Create HUD (money display)
+---------------------------------------------------------------------
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MoneyHUD"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local function createDisplay(iconId, amountText, position)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 160, 0, 50)
+    frame.Position = position
+    frame.BackgroundTransparency = 1
+    frame.Parent = ScreenGui
+
+    local icon = Instance.new("ImageLabel")
+    icon.Size = UDim2.new(0, 32, 0, 32)
+    icon.Position = UDim2.new(0, 0, 0.2, 0)
+    icon.BackgroundTransparency = 1
+    icon.Image = iconId
+    icon.Parent = frame
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -40, 1, 0)
+    label.Position = UDim2.new(0, 38, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = amountText
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextStrokeTransparency = 0.4
+    label.TextScaled = true
+    label.Font = Enum.Font.GothamBold
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = frame
+
+    return frame, label
+end
+
+-- HUD Labels
+local cashFrame, cashLabel = createDisplay("rbxassetid://6031265976", "₱0", UDim2.new(0, 25, 0, 40))
+local coinFrame, coinLabel = createDisplay("rbxassetid://6031265978", "₱0", UDim2.new(0, 25, 0, 90))
+
+---------------------------------------------------------------------
+-- 💵 Live Stat Binding
+---------------------------------------------------------------------
+
+local function formatNumber(num)
+    if num >= 1_000_000 then
+        return string.format("%.2fM", num / 1_000_000)
+    elseif num >= 1_000 then
+        return string.format("%.2fK", num / 1_000)
+    else
+        return tostring(num)
+    end
+end
+
+local cashStat = leaderstats and leaderstats:FindFirstChild("Cash")
+local coinStat = leaderstats and (leaderstats:FindFirstChild("Coins") or leaderstats:FindFirstChild("Gold") or leaderstats:FindFirstChild("Tokens"))
+
+local function updateHUD()
+    if cashStat then cashLabel.Text = "₱" .. formatNumber(cashStat.Value) else cashLabel.Text = "₱0" end
+    if coinStat then coinLabel.Text = "₱" .. formatNumber(coinStat.Value) else coinLabel.Text = "₱0" end
+end
+
+if cashStat then
+    cashStat:GetPropertyChangedSignal("Value"):Connect(updateHUD)
+end
+if coinStat then
+    coinStat:GetPropertyChangedSignal("Value"):Connect(updateHUD)
+end
+updateHUD()
+
+---------------------------------------------------------------------
+-- 🎛️ Rayfield Tabs & Controls
+---------------------------------------------------------------------
+
+local MainTab = Window:CreateTab("Main HUD", "💰")
+local SettingsTab = Window:CreateTab("Settings", "⚙️")
+
+-- 🟢 Toggle HUD visibility
+MainTab:CreateToggle({
+    Name = "Show HUD",
+    CurrentValue = true,
+    Flag = "ShowHUDToggle",
+    Callback = function(state)
+        ScreenGui.Enabled = state
+    end,
+})
+
+-- 🔄 Manual refresh
+MainTab:CreateButton({
+    Name = "Refresh Values",
+    Callback = function()
+        updateHUD()
+        Rayfield:Notify({
+            Title = "HUD Updated",
+            Content = "Leaderstats refreshed successfully.",
+            Duration = 3
+        })
+    end,
+})
+
+-- 🔁 Reset HUD position
+SettingsTab:CreateButton({
+    Name = "Reset HUD Position",
+    Callback = function()
+        cashFrame.Position = UDim2.new(0, 25, 0, 40)
+        coinFrame.Position = UDim2.new(0, 25, 0, 90)
+        Rayfield:Notify({
+            Title = "HUD Reset",
+            Content = "Position reset to default.",
+            Duration = 3
+        })
+    end,
+})
+
+-- 🎨 Theme dropdown
+SettingsTab:CreateDropdown({
+    Name = "HUD Text Theme",
+    Options = {"White", "Green", "Cyan", "Yellow", "Red"},
+    CurrentOption = "White",
+    Callback = function(option)
+        local colors = {
+            White = Color3.fromRGB(255,255,255),
+            Green = Color3.fromRGB(0,255,100),
+            Cyan = Color3.fromRGB(0,255,255),
+            Yellow = Color3.fromRGB(255,255,100),
+            Red = Color3.fromRGB(255,100,100)
+        }
+        local color = colors[option] or Color3.new(1,1,1)
+        cashLabel.TextColor3 = color
+        coinLabel.TextColor3 = color
+    end
+})
+
+---------------------------------------------------------------------
+-- ✅ Done
+---------------------------------------------------------------------
+Rayfield:Notify({
+    Title = "Diesel HUD Loaded",
+    Content = "Live money HUD with Rayfield controls is active.",
+    Duration = 5
+})
